@@ -131,7 +131,7 @@ message meta line in the web UI).
 ## Installation
 
 ```bash
-git clone <your-repo-url> ps5lm-extended && cd ps5lm-extended
+git clone https://github.com/caitho/ps5lm-extended.git ps5lm-extended && cd ps5lm-extended
 python3 tests/test_all.py          # must print: TOTAL: 192 passed, 0 failed (no network needed)
 ```
 
