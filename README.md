@@ -2,6 +2,8 @@
 
 *Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.*
 
+**v0.1.0 — Experimental Preview.**
+
 Run real LLM workloads on hardware you own: a jailbroken PlayStation 5
 ([PS5LM](https://github.com/cobanov/PS5LM) serving llama.cpp), an RTX 2070, and
 one host CPU — with **zero cloud dependency**, from inside sandboxes that have
@@ -219,6 +221,57 @@ Fleet/standalone auto-recovery polish as packaged units, per-backend eval
 growth, streaming deltas for the full extended pipeline, a small auth layer if
 you must cross the LAN, and multi-slot serving when hardware allows it.
 PRs welcome on the boring parts first (tests, docs, packaging).
+
+## Benchmark: multi-needle long-context retrieval
+
+Full report: [bench/artifacts/PS5LM-Extended-Benchmark-Report.md](bench/artifacts/PS5LM-Extended-Benchmark-Report.md)
+(raw data: [JSON](bench/results/multi_needle.json) · [CSV](bench/results/multi_needle.csv) ·
+[reproduce](bench/multi_needle.py))
+
+![accuracy](bench/artifacts/ps5lm_extended_accuracy.png)
+![latency](bench/artifacts/ps5lm_extended_latency.png)
+
+4 seeded needles per synthetic document, 3 trials per length, exact-match
+scoring, real model over local HTTP — the **actual orchestration code paths**,
+not the UI. Mean retrieval accuracy (%):
+
+| Input (nominal tokens) | Direct | Extended |
+|---|---|---|
+| 4 096 | **100** | 75 |
+| 8 192 | **100** | 25 |
+| 12 288 | 100 | 100 |
+| 16 384 | 100 | 100 |
+| 24 576 | 100 | 100 |
+| 32 768 | 0 (overflow, rejected) | **100** |
+
+Honest reading — positives and negatives both stand:
+
+- **Extended reaches beyond the window**: 100% at 32 768 nominal tokens where
+  Direct is rejected outright. The model's native context is unchanged
+  (16 384 tokens); Extended gets there by splitting the work into calls that
+  each fit — orchestration, not magic.
+- **Extended is worse below the window**: 75% at 4 k and 25% at 8 k. The
+  plan/synthesize path loses needles that a single direct pass retrieves
+  perfectly. This is a known v0.1 weakness, deliberately left un-optimized
+  for this benchmark rather than tuned to pass it.
+- **Direct only "survives" 24 576 because the synthetic filler compresses**:
+  server-reported prompts stayed <= 15.7 k actual tokens. Real-world prose and
+  code will not compress like repeated boilerplate — do not read that row as a
+  24 k effective context claim.
+- **Cost**: Extended used 4-9 model calls and roughly 2-3x the wall time per
+  successful trial. Failures were counted, never excluded.
+
+## Creator's note
+
+This project was **entirely vibe-coded** — written by someone with no
+professional programming experience, one prompt, error log and stubborn retry
+at a time, on a Linux box, against a games console that now runs 27B language
+models. Most of it should not work, and statistically, some of it probably
+still doesn't. That is the whole reason it is labelled *Experimental Preview*.
+
+Constructive criticism, bug reports and pull requests are genuinely welcome —
+especially on the parts a trained engineer would have done differently.
+Please tell me what is wrong; that is how v0.2 becomes better.
 
 ## Licensing
 
