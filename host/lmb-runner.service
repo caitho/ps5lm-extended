@@ -1,0 +1,35 @@
+# systemd user unit for host_runner.py — persistent keep-alive service.
+# Status: INSTALLED + ENABLED on this host since 2026-11-09 (verified by user;
+# auto-starts at boot via linger — runner.log shows clean starts after reboots).
+# Behaviour: Restart=on-failure with RestartSec=5, StartLimit 5/600s (a crash
+# loop stops loudly instead of spinning); logging is DOUBLE by design:
+#   - systemd journal:  journalctl --user -u lmb-runner -n 50
+#   - workspace file:   runner.log (written by host_runner itself; survives
+#     container/sandbox churn because it lives on the shared host disk)
+# Install/update (host, as your host user — NO sudo):
+#   mkdir -p ~/.config/systemd/user
+#   cp host/lmb-runner.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now lmb-runner
+#   systemctl --user status lmb-runner
+# After editing host_runner.py: `systemctl --user restart lmb-runner` (the
+# running process holds its code). Check queue is idle first.
+
+[Unit]
+Description=PS5LM-Extended host runner (file-bridge -> Ollama loopback + PS5LM fleet/standalone HTTP)
+After=ollama.service
+Wants=ollama.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.ps5lm-extended/bridge
+ExecStart=/usr/bin/python3 host/host_runner.py
+Restart=on-failure
+RestartSec=5
+# The runner holds no secrets; Ollama endpoint is loopback. Keep it boring.
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

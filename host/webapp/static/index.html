@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PS5LM-Extended</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="status-area">
+      <span id="status-dot" class="dot down" aria-hidden="true"></span>
+      <span id="status-text" class="status-text">down</span>
+      <span id="model-name" class="model-name"></span>
+    </div>
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="Mode">
+        <button id="mode-direct" class="seg-btn" type="button" aria-pressed="true">Direct</button>
+        <button id="mode-extended" class="seg-btn" type="button" aria-pressed="false">Extended</button>
+      </div>
+      <button id="new-chat" class="btn" type="button">New chat</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar">
+      <nav id="sessions" class="sessions" aria-label="Sessions"></nav>
+    </aside>
+    <main class="chat">
+      <div id="messages" class="messages" role="log" aria-live="polite">
+        <div class="empty">
+          <p class="empty-title">PS5LM-Extended</p>
+          <p class="empty-sub">Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.</p>
+        </div>
+      </div>
+      <div class="composer">
+        <textarea id="input" class="input" rows="3" placeholder="Message… (Enter to send, Shift+Enter for newline)" aria-label="Message"></textarea>
+        <div class="composer-row">
+          <span id="hint" class="hint" aria-live="polite"></span>
+          <button id="send" class="btn send" type="button">Send</button>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
