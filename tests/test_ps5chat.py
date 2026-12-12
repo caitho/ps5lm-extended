@@ -432,11 +432,57 @@ def test_cli_offline(check):
     check("package version declared", ps5chat.VERSION.count(".") == 2)
 
 
+def test_store_qol(check):
+    print("6e. store delete/rename (webapp QoL)")
+    tmp = Path(tempfile.mkdtemp(prefix="ps5chat-qol-"))
+    s = Store(tmp / "qol.db")
+    a = s.session("alpha")
+    b = s.session("beta")
+    ma = s.add_message(a, "user", "zebra quantum-flux fact 42", "ask")
+    s.add_message(b, "user", "plain unrelated text", "ask")
+    cid = s.add_call(a, "direct", "sub", R("reply"))
+    if s.fts:
+        check("search finds live text first", [m["id"] for m in s.search("quantum-flux")] == [ma])
+    check("rename ok", s.rename_session(a, "Renamed") == "ok")
+    check("rename persists", [x["name"] for x in s.sessions() if x["id"] == a] == ["Renamed"])
+    check("rename to own current name is ok", s.rename_session(a, "Renamed") == "ok")
+    check("rename collision refused", s.rename_session(b, "Renamed") == "collision")
+    check("rename missing session", s.rename_session(9999, "x") == "missing")
+    check("rename empty name", s.rename_session(a, "   ") == "bad_name")
+    check("rename over 80 chars", s.rename_session(a, "z" * 81) == "bad_name")
+    check("delete existing -> True", s.delete_session(b) is True)
+    check("delete again -> False", s.delete_session(b) is False)
+    check("delete removes messages", s.recent(b, 10) == [])
+    check("delete removes session row", all(x["id"] != b for x in s.sessions()))
+    check("delete with calls -> True", s.delete_session(a) is True)
+    check("delete removes call rows", s.call(cid) is None)
+    # rowid-reuse ghost hazard: with a broken/absent FTS delete trigger the
+    # stale index entry for `ma` would surface on the NEW message that reuses
+    # the freed rowids.
+    g = s.session("gamma")
+    m3 = s.add_message(g, "user", "totally different content here", "ask")
+    check("freed rowids reused (hazard is live)", m3 <= ma + 2)
+    check("no ghost search hit after delete",
+          [m["id"] for m in s.search("quantum-flux")] == [])
+    check("new session survives after deletes", s.session("delta") > 0)
+    # guarded writes (delete-during-generation race): dead session -> None
+    gone = s.session("gone")
+    s.delete_session(gone)
+    check("require_session skips dead session",
+          s.add_message(gone, "user", "late", "ask", require_session=True) is None)
+    g2 = s.session("gamma2")
+    check("require_session writes live session row",
+          s.add_message(g2, "user", "guarded ok", "ask", require_session=True) is not None)
+    check("unguarded add still returns id (REPL path)",
+          isinstance(s.add_message(g2, "user", "plain", "ask"), int))
+
+
 def run(check):
     test_textutil(check)
     test_tokens(check)
     test_netguard(check)
     test_config_store(check)
+    test_store_qol(check)
     test_http_transport_offline(check)
     test_assess(check)
     test_orchestrator(check)

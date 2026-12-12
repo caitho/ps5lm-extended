@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Queue
 from typing import Any, Callable, Optional
+from urllib.parse import parse_qs
 
 # ---------------------------------------------------------------------------
 # Path bootstrap
@@ -30,6 +31,13 @@ from ps5chat.orchestrator import Orchestrator  # noqa: E402
 STATE: Optional["AppState"] = None
 
 
+class Cancelled(Exception):
+    """Raised inside generation callbacks when /api/chat/stop was pressed.
+    Deliberately NOT a subclass of TransportError/OSError so it sails through
+    the transport retry ladder and the orchestrator's failure handling and
+    aborts the whole generation without saving a partial answer."""
+
+
 class AppState:
     """Holds all shared server state."""
 
@@ -39,6 +47,7 @@ class AppState:
         self.transport = HttpTransport(self.cfg)
         self.orchestrator = Orchestrator(self.cfg, self.transport, self.store)
         self.lock = threading.Lock()
+        self.cancel = threading.Event()  # set by /api/chat/stop mid-generation
         self.last_tok_s: Optional[float] = None
 
 
@@ -183,6 +192,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sessions":
             self._api_sessions_list()
             return
+        if path == "/api/search":
+            self._api_search()
+            return
+        if path == "/api/stats":
+            self._log(200)
+            _json(self, 200, STATE.store.stats())
+            return
+        if path == "/api/export":
+            self._log(200)
+            _json(self, 200, {"app": "ps5chat-web", "sessions": STATE.store.export_all()})
+            return
         if path.startswith("/api/sessions/"):
             self._api_session_detail(path)
             return
@@ -196,11 +216,53 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sessions":
             self._api_sessions_create()
             return
+        if path == "/api/sessions/delete-all":
+            self._api_sessions_delete_all()
+            return
         if path == "/api/chat":
             self._api_chat()
             return
+        if path == "/api/chat/stop":
+            STATE.cancel.set()
+            self._log(200)
+            _json(self, 200, {"stopping": STATE.lock.locked()})
+            return
+        if path == "/api/import":
+            self._api_import()
+            return
+        if path.startswith("/api/sessions/") and path.endswith("/rename"):
+            self._api_session_rename(path)
+            return
+        if path.startswith("/api/sessions/") and path.endswith("/pin"):
+            self._api_session_pin(path)
+            return
+        if path.startswith("/api/sessions/") and path.endswith("/clear"):
+            self._api_session_clear(path)
+            return
         self._log(404)
         _error(self, 404, "not found")
+
+    # ---- DELETE ----
+    def do_DELETE(self) -> None:
+        path = self.path.split("?", 1)[0]
+
+        if path.startswith("/api/sessions/"):
+            self._api_session_delete(path)
+            return
+        self._log(404)
+        _error(self, 404, "not found")
+
+    @staticmethod
+    def _session_sid(path: str) -> Optional[int]:
+        """/api/sessions/<id>[/<action>] -> int id (action suffixes stripped)."""
+        tail = path[len("/api/sessions/"):]
+        for suf in ("/rename", "/pin", "/clear"):
+            if tail.endswith(suf):
+                tail = tail[: -len(suf)]
+        try:
+            return int(tail)
+        except ValueError:
+            return None
 
     # ---- static file serving ----
     def _serve_static(self, filename: str) -> None:
@@ -270,6 +332,7 @@ class Handler(BaseHTTPRequestHandler):
             out = []
             for m in msgs:
                 entry = {
+                    "id": m.get("id"),
                     "role": m.get("role", ""),
                     "content": m.get("content", ""),
                     "ts": m.get("ts", ""),
@@ -318,6 +381,169 @@ class Handler(BaseHTTPRequestHandler):
             self._log(500)
             _error(self, 500, "internal: %s" % type(exc).__name__)
 
+    # ---- DELETE /api/sessions/<id> ----
+    def _api_session_delete(self, path: str) -> None:
+        sid = self._session_sid(path)
+        if sid is None:
+            self._log(400)
+            _error(self, 400, "session id must be an integer")
+            return
+        # No generation lock: mutations stay instant; add_message(require_session)
+        # below makes late persistence after a delete a safe no-op.
+        try:
+            deleted = STATE.store.delete_session(sid)
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        if not deleted:
+            self._log(404)
+            _error(self, 404, "session not found")
+            return
+        self._log(200)
+        _json(self, 200, {"deleted": sid})
+
+    # ---- POST /api/sessions/<id>/rename ----
+    def _api_session_rename(self, path: str) -> None:
+        sid = self._session_sid(path)
+        if sid is None:
+            self._log(400)
+            _error(self, 400, "session id must be an integer")
+            return
+        data = _parse_json(_read_body(self))
+        if not isinstance(data, dict) or not isinstance(data.get("name"), str):
+            self._log(400)
+            _error(self, 400, "body needs a string 'name'")
+            return
+        name = data["name"].strip()
+        try:
+            verdict = STATE.store.rename_session(sid, name)
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        if verdict == "ok":
+            self._log(200)
+            _json(self, 200, {"id": sid, "name": name})
+        elif verdict == "missing":
+            self._log(404)
+            _error(self, 404, "session not found")
+        elif verdict == "collision":
+            self._log(409)
+            _error(self, 409, "name already exists")
+        else:  # bad_name
+            self._log(400)
+            _error(self, 400, "name must be 1..80 characters")
+
+    # ---- GET /api/search?q= ----
+    def _api_search(self) -> None:
+        query = self.path.split("?", 1)[1] if "?" in self.path else ""
+        params = {k: v[0] for k, v in parse_qs(query).items()}
+        q = (params.get("q") or "").strip()
+        if not q:
+            self._log(400)
+            _error(self, 400, "missing q")
+            return
+        try:
+            rows = STATE.store.search(q, limit=30)
+            names = {s["id"]: s["name"] for s in STATE.store.sessions()}
+            out = [{
+                "session_id": r["session_id"],
+                "session_name": names.get(r["session_id"], "Session %s" % r["session_id"]),
+                "msg_id": r["id"], "role": r["role"], "ts": r["ts"],
+                "snippet": (r["content"] or "")[:160],
+            } for r in rows if r["session_id"] in names]
+            self._log(200)
+            _json(self, 200, {"query": q, "results": out})
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+
+    # ---- POST /api/sessions/<id>/pin ----
+    def _api_session_pin(self, path: str) -> None:
+        sid = self._session_sid(path)
+        if sid is None:
+            self._log(400)
+            _error(self, 400, "session id must be an integer")
+            return
+        data = _parse_json(_read_body(self))
+        pinned = bool(data.get("pinned")) if isinstance(data, dict) else True
+        try:
+            verdict = STATE.store.set_pinned(sid, pinned)
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        if verdict != "ok":
+            self._log(404)
+            _error(self, 404, "session not found")
+            return
+        self._log(200)
+        _json(self, 200, {"id": sid, "pinned": int(pinned)})
+
+    # ---- POST /api/sessions/<id>/clear ----
+    def _api_session_clear(self, path: str) -> None:
+        sid = self._session_sid(path)
+        if sid is None:
+            self._log(400)
+            _error(self, 400, "session id must be an integer")
+            return
+        try:
+            n = STATE.store.clear_session(sid)
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        if n < 0:
+            self._log(404)
+            _error(self, 404, "session not found")
+            return
+        self._log(200)
+        _json(self, 200, {"id": sid, "cleared": n})
+
+    # ---- POST /api/sessions/delete-all ----
+    def _api_sessions_delete_all(self) -> None:
+        try:
+            n = STATE.store.delete_all_sessions()
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        self._log(200)
+        _json(self, 200, {"deleted": n})
+
+    # ---- POST /api/import (restore an /api/export JSON) ----
+    def _api_import(self) -> None:
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        if length <= 0:
+            self._log(400)
+            _error(self, 400, "empty body")
+            return
+        if length > 16_000_000:
+            self._log(413)
+            _error(self, 413, "backup too large (max 16 MB)")
+            return
+        data = _parse_json(self.rfile.read(length))
+        if not isinstance(data, dict) or not isinstance(data.get("sessions"), list) \
+                or not data["sessions"]:
+            self._log(400)
+            _error(self, 400, "body must be an /api/export JSON with 'sessions'")
+            return
+        try:
+            results = []
+            for sess in data["sessions"][:2000]:
+                if not isinstance(sess, dict) or not isinstance(sess.get("messages"), list):
+                    continue
+                sid, final_name, n = STATE.store.import_session(
+                    sess.get("name") or "imported", sess["messages"][:20000])
+                results.append({"id": sid, "name": final_name, "messages": n})
+        except Exception as exc:
+            self._log(500)
+            _error(self, 500, "internal: %s" % type(exc).__name__)
+            return
+        self._log(200)
+        _json(self, 200, {"imported": len(results), "sessions": results})
+
     # ---- POST /api/chat ----
     def _api_chat(self) -> None:
         body = _read_body(self)
@@ -350,6 +576,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # Acquire the generation lock (FIFO via threading.Lock)
         STATE.lock.acquire()
+        STATE.cancel.clear()  # fresh generation: drop any stale stop flag
         try:
             self._run_chat(session, text, mode)
         except TransportError as exc:
@@ -375,6 +602,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._chat_direct(sid, text, qq)
                 else:
                     self._chat_extended(sid, text, qq)
+            except Cancelled:
+                qq.put({"error": "stopped by user"})
             except TransportError as exc:
                 detail = getattr(exc, "detail", str(exc))
                 qq.put({"error": "PS5 unreachable or busy: %s" % detail})
@@ -390,6 +619,8 @@ class Handler(BaseHTTPRequestHandler):
         max_tokens = getattr(STATE.cfg, "direct_max_tokens", 1024)
 
         def on_content(chunk: str) -> None:
+            if STATE.cancel.is_set():
+                raise Cancelled()
             q.put({"delta": chunk})
 
         rep = STATE.transport.chat(
@@ -402,12 +633,18 @@ class Handler(BaseHTTPRequestHandler):
             est_prompt_tokens=0,
         )
 
-        # Save user + assistant messages
-        STATE.store.add_message(sid, "user", text, "web-direct")
-        STATE.store.add_message(
+        # Save user + assistant messages (skipped if the chat was deleted
+        # while the PS5 was answering — see require_session in Store)
+        if not STATE.store.session_exists(sid):
+            q.put({"error": "chat was deleted while the PS5 was answering"})
+            return
+        STATE.store.add_message(sid, "user", text, "web-direct", require_session=True)
+        amid = STATE.store.add_message(
             sid, "assistant", rep.content, "web-direct",
-            tokens_est=rep.prompt_tokens or 0,
-        )
+            tokens_est=rep.prompt_tokens or 0, require_session=True)
+        if amid is None:
+            q.put({"error": "chat was deleted while the PS5 was answering"})
+            return
 
         usage = {
             "prompt": rep.prompt_tokens,
@@ -431,9 +668,13 @@ class Handler(BaseHTTPRequestHandler):
         """EXTENDED mode: orch.ask; progress callback -> SSE status events."""
 
         def on_content(chunk: str) -> None:
+            if STATE.cancel.is_set():
+                raise Cancelled()
             q.put({"delta": chunk})
 
         def progress(step: str) -> None:
+            if STATE.cancel.is_set():
+                raise Cancelled()
             q.put({"status": step})
 
         # the generation lock guarantees only one ask() runs at a time, so
@@ -441,15 +682,18 @@ class Handler(BaseHTTPRequestHandler):
         STATE.orchestrator.progress = progress
         ans = STATE.orchestrator.ask(sid, text, on_content=on_content)
 
-        # Save messages + link the physical calls (audit trail)
-        STATE.store.add_message(sid, "user", text, "web-extended")
+        # Save messages + link the physical calls (audit trail); skipped if the
+        # chat was deleted mid-generation (require_session).
+        STATE.store.add_message(sid, "user", text, "web-extended", require_session=True)
         mid = STATE.store.add_message(
             sid, "assistant", ans.text, "web-extended",
             synthesized=ans.synthesized,
             call_ids=ans.call_ids,
             tokens_est=ans.stats.get("completion_tokens") or 0,
+            require_session=True,
         )
-        STATE.store.link_calls(mid, ans.call_ids)
+        if mid is not None:
+            STATE.store.link_calls(mid, ans.call_ids)
 
         stats = ans.stats
         tok_s = stats.get("tok_s")

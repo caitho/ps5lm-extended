@@ -2,7 +2,15 @@
 
 *Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.*
 
-**v0.1.0 — Experimental Preview.**
+**v0.2.0 — QoL + Agency.**
+
+New this release: the web UI grew full chat management (delete/rename/pin/
+search/export/import, real generation cancel, markdown rendering, light theme,
+keyboard shortcuts — its frontend code was itself written by the PS5 model via
+the codegen pipeline) and `agent/ps5agent.py` gives the 27B jailed, human-
+approved agency over a machine: filesystem, shell, screenshot-via-OCR and
+xdotool, behind ALLOW [y/N] prompts and a denylist that automation cannot
+bypass. Test suites now total ~320 checks, all runnable offline.
 
 Run real LLM workloads on hardware you own: a jailbroken PlayStation 5
 ([PS5LM](https://github.com/cobanov/PS5LM) serving llama.cpp), an RTX 2070, and
@@ -158,6 +166,13 @@ python3 -m ps5chat --transport http                           # host-side, direc
 
 # 4. web UI (host; localhost only)
 python3 host/webapp/server.py --port 8765                     # → http://127.0.0.1:8765
+
+# 5. local agent — the model drives the machine (read-only by default;
+#    every write/shell/GUI action prompts ALLOW [y/N], destructive patterns
+#    are hard-denied; full journal under results/agent/<id>/)
+python3 agent/ps5agent.py --brain http --mode read  --roots ~/Documents --task "what notes are here?"
+python3 agent/ps5agent.py --brain http --mode write --roots ~/Documents --task "summarize todo.md into todo-summary.md"
+python3 agent/ps5agent.py --brain bridge --task "..."         # sandbox-side over the file bridge
 ```
 
 Benchmarks and evals: `python3 run_bench.py --runs 3`, `python3 run_evals.py`.

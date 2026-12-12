@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PS5LM-Extended</title>
+  <title>ps5chat — local</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
@@ -19,24 +19,44 @@
         <button id="mode-direct" class="seg-btn" type="button" aria-pressed="true">Direct</button>
         <button id="mode-extended" class="seg-btn" type="button" aria-pressed="false">Extended</button>
       </div>
+      <button id="theme-toggle" class="btn icon" type="button" title="Toggle light/dark theme">◐</button>
+      <button id="export-chat" class="btn" type="button" disabled title="Download this chat as Markdown">Export</button>
       <button id="new-chat" class="btn" type="button">New chat</button>
     </div>
   </header>
   <div class="layout">
     <aside class="sidebar">
+      <div class="side-search">
+        <input id="search" class="search-input" type="search"
+               placeholder="Search chats… (Ctrl+K)" aria-label="Search chats">
+      </div>
       <nav id="sessions" class="sessions" aria-label="Sessions"></nav>
+      <div id="search-results" class="search-results" hidden></div>
+      <div class="side-footer">
+        <div id="stats-line" class="stats-line"></div>
+        <div class="side-actions">
+          <button id="export-all" class="btn small" type="button" title="Download all chats as JSON">Export all</button>
+          <button id="import-all" class="btn small" type="button" title="Restore chats from a JSON backup">Import</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+          <button id="clear-chat" class="btn small" type="button" title="Delete messages of the open chat">Clear chat</button>
+          <button id="delete-all" class="btn small danger" type="button">Delete all</button>
+        </div>
+      </div>
     </aside>
     <main class="chat">
       <div id="messages" class="messages" role="log" aria-live="polite">
         <div class="empty">
-          <p class="empty-title">PS5LM-Extended</p>
-          <p class="empty-sub">Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.</p>
+          <p class="empty-title">ps5chat</p>
+          <p class="empty-sub">Start a conversation with the local PS5LM model.</p>
         </div>
       </div>
       <div class="composer">
         <textarea id="input" class="input" rows="3" placeholder="Message… (Enter to send, Shift+Enter for newline)" aria-label="Message"></textarea>
         <div class="composer-row">
+          <span id="charcount" class="charcount"></span>
           <span id="hint" class="hint" aria-live="polite"></span>
+          <button id="regen" class="btn" type="button" disabled title="Resend your last message">↻ Regenerate</button>
+          <button id="stop-gen" class="btn danger" type="button">Stop</button>
           <button id="send" class="btn send" type="button">Send</button>
         </div>
       </div>
