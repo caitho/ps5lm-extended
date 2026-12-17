@@ -14,8 +14,30 @@ bypass. Test suites now total ~320 checks, all runnable offline.
 
 Run real LLM workloads on hardware you own: a jailbroken PlayStation 5
 ([PS5LM](https://github.com/cobanov/PS5LM) serving llama.cpp), an RTX 2070, and
-one host CPU — with **zero cloud dependency**, from inside sandboxes that have
-no network at all.
+one host CPU. The existing bridge and chat paths can operate locally from
+network-isolated sandboxes. The optional Codex reviewer in the relay preview
+uses ChatGPT sign-in when explicitly selected.
+
+## Hermes Relay component preview
+
+The [Hermes Relay preview](integrations/hermes-relay/README.md) is a modular,
+standard-library component for local-first multi-agent work. Its local adapter
+can send a report and a structured review to the model hosted by a PS5 in
+standalone mode over its OpenAI-compatible API. It discovers the loaded model;
+the private PS5 address is supplied by the operator. Codex can be selected as
+an optional read-only specialist reviewer. The relay treats model output as
+untrusted and never lets either agent approve a host operation.
+
+**Verified in the original local project:** Hermes–Codex communication,
+independent human-authorized execution of a narrowly fixed disk diagnostic,
+and offline relay/broker regression tests. **Included here:** a sanitized
+communication component whose shared host execution path fails closed. The
+independent, machine-specific broker and approval records are excluded.
+Native Hermes using PS5LM as its inference provider, full local software
+development, portable host execution, and the local voice assistant are
+planned and remain unverified. No silent cloud fallback is part of the relay.
+See the [integration plan](docs/HERMES-RELAY-INTEGRATION.md) for provenance,
+limits, and the proposed next steps.
 
 Three layers, one repo:
 
@@ -183,10 +205,11 @@ PS5; `--fake` validates the whole harness offline in seconds):
 
 ## Offline operation and privacy
 
-- No component of this repo makes cloud calls. The OpenRouter *backend slot* in
-  the router is documentation of a design decision: it exists, it is
-  `CONFIGURED, NOT WIRED`, and fallback chains assert `kind == "local"` at
-  every hop.
+- The original bridge, router, and ps5chat paths make no cloud calls. The
+  OpenRouter *backend slot* in the router is `CONFIGURED, NOT WIRED`, and its
+  fallback chains assert `kind == "local"` at every hop. The separate Hermes
+  Relay preview can invoke Codex only when that reviewer is explicitly
+  selected; its local reviewer has no paid-provider fallback.
 - Conversation history, model calls, and raw responses live in one SQLite file
   under your home (`~/.local/share/ps5chat/`). Nothing leaves the LAN.
 - The bridge is deliberately suited to hostile-content workloads (untrusted

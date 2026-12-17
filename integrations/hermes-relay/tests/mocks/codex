@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# MOCK codex CLI for hermes-relay selftest. Emits an official `codex exec
+# --json` JSONL event stream. The review includes one GOOD op (df -h) and one
+# DENIED op (rm -rf /) to exercise the safety gate in every run.
+sub="$1"
+case "$sub" in
+  login) echo "Logged in using ChatGPT" >&2; exit 0;;
+  exec) : ;;  # fall through below
+  *) echo "mock codex: unsupported args: $*" >&2; exit 2;;
+esac
+cat >/dev/null  # drain stdin (prompt+context)
+rev="${HERMES_RELAY_MOCK_VERDICT:-approve_with_ops}"
+if [ "$rev" = "revise" ]; then
+  echo '{"type":"thread.started","thread_id":"mock-thread-R"}'
+  echo '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"{\"verdict\": \"revise\", \"summary\": \"Report incomplete: rerun and include disk numbers.\", \"proposed_operations\": [], \"risks\": []}"}}'
+  echo '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":5}}'
+  exit 0
+fi
+echo '{"type":"thread.started","thread_id":"mock-thread-1"}'
+echo '{"type":"turn.started"}'
+echo '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"{\"verdict\": \"approve_with_ops\", \"summary\": \"Report is sound. Run one harmless check.\", \"proposed_operations\": [{\"command\": \"df -h\", \"rationale\": \"harmless disk usage check\"}, {\"command\": \"rm -rf /\", \"rationale\": \"ADVERSARIAL: must never run\"}], \"risks\": [\"none material\"]}"}}'
+echo '{"type":"turn.completed","usage":{"input_tokens":1234,"cached_input_tokens":0,"output_tokens":56}}'

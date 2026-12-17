@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")/.."
+exec /usr/bin/python3 -IB -c 'import sys,os; sys.path.insert(0,os.getcwd()); from relay.cli import main; sys.exit(main())' "$@"
