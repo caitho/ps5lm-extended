@@ -1,45 +1,105 @@
-# PS5LM-Extended
+# PS5LM Extended
 
-*Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.*
+**Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.**
 
-**v0.2.0 — QoL + Agency.**
+An experimental, local-first AI ecosystem built around a PlayStation 5 as a
+substantial inference engine alongside PC GPUs and a Linux host. The published
+v0.2.0 project provides a file bridge, local model router, extended-context
+chat, a web UI, and an experimental local agent. The wider vision connects
+software development, multi-agent review and private voice interaction.
 
-New this release: the web UI grew full chat management (delete/rename/pin/
-search/export/import, real generation cancel, markdown rendering, light theme,
-keyboard shortcuts — its frontend code was itself written by the PS5 model via
-the codegen pipeline) and `agent/ps5agent.py` gives the 27B jailed, human-
-approved agency over a machine: filesystem, shell, screenshot-via-OCR and
-xdotool, behind ALLOW [y/N] prompts and a denylist that automation cannot
-bypass. Test suites now total ~320 checks, all runnable offline.
+[Get started](#installation) · [Core architecture](#architecture) ·
+[Benchmarks](#benchmark-multi-needle-long-context-retrieval) ·
+[Roadmap](ROADMAP.md) · [Upstream PS5LM](https://github.com/cobanov/PS5LM)
 
-Run real LLM workloads on hardware you own: a jailbroken PlayStation 5
-([PS5LM](https://github.com/cobanov/PS5LM) serving llama.cpp), an RTX 2070, and
-one host CPU — with **zero cloud dependency**, from inside sandboxes that have
-no network at all.
+| Area | Status | Scope |
+|---|---|---|
+| PS5LM Extended Core | **Published v0.2.0** | Local bridge, router, `ps5chat`, web UI and experimental agent |
+| Hermes Relay | **Private prototype** | Live agent communication and one narrowly authorized host diagnostic demonstrated; implementation not released here |
+| PS5 Coder / Codex Teacher | **Controlled experiment** | Local model generated a small Python utility and corrected reviewer findings; broader workflow unverified |
+| Hierarchical Context Orchestration | **Planned** | PC GPU coordinator, PS5 model and bounded project retrieval |
+| PS5LM Voice | **Planned integration** | Individual local components exist; complete conversation loop unfinished |
 
-Three layers, one repo:
+## Project areas
 
-1. **The file bridge** — a strict, auditable JSON request queue that lets a
-   network-isolated sandbox (a container, a CI runner, an AI agent's exec
-   environment) drive local models safely. Requests are *data, never code*:
-   fixed endpoints, allowlisted models, hard size limits, quarantine lane.
-2. **The router** — aliases, health-aware local-only fallback chains, and
-   per-request telemetry.
-3. **ps5chat** — an extended-context orchestrator + CLI + web UI that turns a
-   16 384-token model into an assistant that handles work *larger than its
-   window*, faithfully, across multiple calls.
+### PS5LM Extended Core — published
 
+The current repository extends [PS5LM](https://github.com/cobanov/PS5LM)
+through a validated file bridge for network-isolated clients, a router with
+local-only fallback, and `ps5chat` for multi-call work that exceeds a single
+prompt. The CLI and loopback web UI expose chat and session management.
+Version 0.2.0 also includes an experimental agent with operator prompts for
+sensitive actions. The [technical guide](#why-this-exists),
+[protocol](PROTOCOL.md), and [benchmarks](#benchmark-multi-needle-long-context-retrieval)
+describe the published behavior and its limits.
+
+### Hermes Relay — private prototype
+
+Hermes Relay explores agent-to-agent communication, persistent project state,
+structured review and correction, selectable local and online inference, and
+human-authorized host operations. A private development prototype has
+demonstrated live Hermes–Codex communication and an operator-approved, narrowly
+fixed host diagnostic. It has **not** been released in this repository. Its
+independent execution broker and security review are prerequisites for any
+broader host-operation capability; model messages cannot authorize themselves.
+Stronger online reviewers are optional and explicitly selected.
+
+### Hierarchical Context Orchestration — planned
+
+A small, fast coordination model on an RTX 2070-class GPU would break large
+tasks into bounded steps, retrieve relevant project files, build prompts for
+a larger PS5-hosted model, and consolidate results. Deterministic Python
+orchestration, Git and automated tests would provide the surrounding workflow.
+An optional online specialist reviewer such as Codex could identify difficult
+defects; the coordinator would turn that feedback into targeted local
+corrections. This is **virtual context extension** through retrieval and
+multiple bounded calls, not an increase in the model's native context window.
+The published `ps5chat` already demonstrates narrower multi-call context
+handling; this proposed development coordinator does not exist yet.
+
+### PS5 Coder / Codex Teacher — controlled experiment
+
+The intended loop is simple: PS5LM writes code, automated tests expose routine
+failures, and an optional specialist reviewer teaches by identifying precise
+defects and acceptance criteria. PS5LM then implements the corrections. A
+future local coordinator would manage decomposition and bounded retries.
+One private, small Python experiment demonstrated this sequence; it does not
+establish general code quality or subscription savings. Future comparisons
+will measure test success, correction iterations, completion time, context
+efficiency, online inference use and local implementation success rates.
+
+### PS5LM Voice — planned integration
+
+The proposed voice path combines Open WebUI, local Faster-Whisper speech
+recognition, PS5LM inference and Kokoro ONNX speech synthesis. Individual
+components have been tested or are available for reuse, but the integrated
+assistant is unfinished. The goal is private, responsive and potentially
+fully offline conversation, subject to end-to-end verification.
+
+## Proposed ecosystem
+
+Solid links to the published core describe current model access. Dashed links
+show the proposed development and voice workflow.
+
+```mermaid
+flowchart LR
+    U[User] --> Core[Published core: bridge, router, ps5chat]
+    Core --> PS5[PS5LM on PlayStation 5]
+    U -.-> Voice[Local voice interface: planned]
+    Voice -.-> PS5
+    U -.-> Hermes[Native Hermes Agent: planned local profile]
+    Hermes -.-> Coord[PC GPU coordinator: planned]
+    Coord -.-> Knowledge[Project knowledge and context management: planned]
+    Coord -.-> PS5
+    Coord -.-> Tests[Automated tests and Git workflow: planned integration]
+    Coord -. optional review .-> Reviewer[Codex or other specialist: optional]
+    Coord -. sensitive host operation .-> Human[Human authorization and independent broker]
+    Human -. approved action .-> Host[Linux host]
 ```
- sandbox (no network)          host machine                    LAN
-┌──────────────────┐  files   ┌───────────────────────┐      ┌──────────────────┐
-│ bridge_client.py │ ─pending/▶│ host_runner.py        │      │ PS5 (PS5LM)      │
-│ router.py        │          │  ├ validate+allowlist │─HTTP─▶│  llama-server    │
-│ ps5chat          │ ◀results/─┤  ├ Ollama :11434      │      │  27B @ :8081     │
-│ webapp (browser) │  files    │  └ fleet ctrl :8081   │──┐   └──────────────────┘
-└──────────────────┘           └───────────────────────┘  │  ┌──────────────────┐
-                                                          └─▶│ RTX 2070 worker  │
-                                                             └──────────────────┘
-```
+
+The human-authorized broker has been exercised only in the private prototype.
+Neither this diagram nor the roadmap implies a public, general-purpose host
+executor. See [ROADMAP.md](ROADMAP.md) for prioritized work without release dates.
 
 ## Why this exists
 
@@ -140,11 +200,10 @@ message meta line in the web UI).
 
 ```bash
 git clone https://github.com/caitho/ps5lm-extended.git ps5lm-extended && cd ps5lm-extended
-python3 tests/test_all.py          # must print: TOTAL: 192 passed, 0 failed (no network needed)
+python3 tests/test_all.py          # offline core suite
 ```
 
-Then set the two knobs you own (search for `192.168.1.50` and `/srv/models/`
-placeholders):
+Then configure the local endpoint and model paths for your installation:
 - model endpoint + allowlisted model paths: `lmb.py`, `host/host_runner.py`,
   `router.py` (all three must match — the test suite enforces parity),
 - ps5chat defaults: `ps5chat/config.py`, or create `~/.local/share/ps5chat/config.json`.
@@ -203,7 +262,8 @@ PS5; `--fake` validates the whole harness offline in seconds):
 | ps5lm_standalone | 27B-class IQ3_S | **19-29 tok/s** | 22-call live session incl. 4-call plan DAG; exact arithmetic; verbatim multi-fact extraction |
 | bridge overhead | — | +1.1-2.9 s | poll granularity; all numbers use server-side usage fields |
 
-Test status: **192 checks, 0 failures** — validation parity matrix (incl.
+The current core suite reports **212 checks, 0 failures** in offline testing.
+It covers validation parity (incl.
 the system-option rails and endpoint guards), grader logic, stub-driven
 fallback e2e, quarantining, plus 81 ps5chat checks (token calibration, FTS
 retrieval, gate routing, plan parsing, continuation dedupe, overflow
@@ -294,5 +354,6 @@ Please tell me what is wrong; that is how v0.2 becomes better.
   talks to keep their own licenses: llama.cpp (MIT), Ollama (MIT),
   PS5LM (GPL-3.0-or-later — used as an external service; nothing from it is
   linked or bundled here), Qwen-derived GGUF weights (model licenses are yours
-  to check; none are distributed here). Not affiliated with Sony Interactive
-  Entertainment; "PlayStation" and "PS5" are trademarks of Sony.
+  to check; none are distributed here). This project is not affiliated with
+  Sony Interactive Entertainment, OpenAI, Nous Research or the upstream PS5LM
+  developers. "PlayStation" and "PS5" are trademarks of Sony.
