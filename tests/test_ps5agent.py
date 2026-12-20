@@ -204,6 +204,20 @@ def scenarioEnvScrub(root):
 
 
 def scenarioGuiAbsent(root):
+    """Simulate missing GUI utilities without touching the desktop."""
+    from unittest.mock import patch
+
+    with patch.object(ps5agent.shutil, "which", return_value=None), \
+         patch("subprocess.Popen",
+               side_effect=AssertionError(
+                   "Unexpected subprocess during GUI absence test"
+               )) as process:
+        _scenarioGuiAbsent(root)
+        check("GUI absence test launches no external processes",
+              process.call_count == 0)
+
+
+def _scenarioGuiAbsent(root):
     st, _out, _adir, jl, _d, _rc = run_agent(
         [A("see", "see_screen"), A("g", "gui", action="key", keys="x"), FIN("blind")],
         [root], mode="full", auto=True, tag="guiabsent")
