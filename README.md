@@ -3,18 +3,20 @@
 **Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.**
 
 An experimental, local-first AI ecosystem built around a PlayStation 5 as a
-substantial inference engine alongside PC GPUs and a Linux host. The published
-v0.2.0 project provides a file bridge, local model router, extended-context
-chat, a web UI, and an experimental local agent. The wider vision connects
-software development, multi-agent review and private voice interaction.
+substantial inference engine alongside PC GPUs and a Linux host. Version 0.3.0,
+**Agency & Experience**, adds the Hermes Relay component preview and publishes
+a [PS5-generated skill](skills/local-agent-efficiency/SKILL.md) with its
+[experimental provenance](skills/local-agent-efficiency/PROVENANCE.md).
 
 [Get started](#installation) · [Core architecture](#architecture) ·
+[Regression tests](#isolated-regression-tests) ·
 [Benchmarks](#benchmark-multi-needle-long-context-retrieval) ·
+[Release notes](docs/RELEASE-v0.3.0.md) ·
 [Roadmap](ROADMAP.md) · [Upstream PS5LM](https://github.com/cobanov/PS5LM)
 
 | Area | Status | Scope |
 |---|---|---|
-| PS5LM Extended Core | **Published v0.2.0** | Local bridge, router, extended chat, web UI and experimental agent |
+| PS5LM Extended Core | **Included** | Local bridge, router, extended chat, web UI and experimental agent |
 | Hermes Relay | **Component preview** | Sanitized communication and review workflow |
 | Native Hermes integration | **Locally demonstrated** | PS5-hosted inference, tool calling and isolated code execution |
 | PC/PS5 coordination | **Experimental** | RTX 2070 coordinator and bounded PS5LM coding worker |
@@ -32,8 +34,9 @@ Its local adapter communicates with a standalone PS5LM server through
 its OpenAI-compatible API. The operator supplies the private endpoint,
 and the adapter discovers the loaded model.
 
-Codex can optionally act as a read-only specialist reviewer.
-This online functionality requires explicit selection and authentication.
+Codex can act as an authenticated, read-only online reviewer. Set both
+`--hermes-provider local` and `--reviewer local` for local inference on both
+sides. The preview also includes a bounded, local-only PS5LM worker script.
 
 The relay treats model output as untrusted and never allows either
 agent to authorize host operations.
@@ -269,6 +272,25 @@ Then configure the local endpoint and model paths for your installation:
   `router.py` (all three must match — the test suite enforces parity),
 - ps5chat defaults: `ps5chat/config.py`, or create `~/.local/share/ps5chat/config.json`.
 
+## Isolated regression tests
+
+From a Git checkout on Linux, run the full regression suite with a working
+rootless Docker context and an installed image containing Python 3.10+, Node.js,
+Git, and standard shell utilities including `tar` and `timeout`. The default
+image is `nousresearch/hermes-sandbox:desktop`. Set `PS5LM_TEST_IMAGE` to use
+another compatible local image.
+
+```bash
+./tools/test-isolated.sh
+```
+
+The runner copies tracked working-tree files into a disposable container with
+networking disabled and no host mounts. It uses a temporary home, clears
+desktop session variables, and checks that the GUI absence test launches zero
+external processes and produces no screenshot. The web UI suite exercises the
+loopback server and Node.js DOM harness inside the container. The full run also
+covers the core, chat, and three Hermes Relay suites.
+
 ## Launch
 
 ```bash
@@ -303,13 +325,12 @@ PS5; `--fake` validates the whole harness offline in seconds):
 
 ## Offline operation and privacy
 
-- The original bridge, router, and ps5chat paths make no cloud calls. The
+- The bridge, router and default ps5chat configuration use local inference. The
   OpenRouter *backend slot* in the router is `CONFIGURED, NOT WIRED`, and its
-  fallback chains assert `kind == "local"` at every hop. The separate Hermes
-  Relay preview can invoke Codex only when that reviewer is explicitly
-  selected; its local reviewer has no paid-provider fallback.
+  fallback chains assert `kind == "local"` at every hop. Choose both local roles
+  in Hermes Relay to keep inference local.
 - Conversation history, model calls, and raw responses live in one SQLite file
-  under your home (`~/.local/share/ps5chat/`). Nothing leaves the LAN.
+  under your home (`~/.local/share/ps5chat/`).
 - The bridge is deliberately suited to hostile-content workloads (untrusted
   documents, scraped text): the isolated side can only submit allowlisted data;
   the host side is the single reviewed code path that talks to models.
@@ -327,7 +348,7 @@ PS5; `--fake` validates the whole harness offline in seconds):
 The current core suite reports **212 checks, 0 failures** in offline testing.
 It covers validation parity (incl.
 the system-option rails and endpoint guards), grader logic, stub-driven
-fallback e2e, quarantining, plus 81 ps5chat checks (token calibration, FTS
+fallback e2e, quarantining, plus 101 ps5chat checks (token calibration, FTS
 retrieval, gate routing, plan parsing, continuation dedupe, overflow
 re-pack, reasoning-budget recovery, faithful-concat fallback, netguard).
 Eval suite: 8 graded reasoning/tool-use cases with auto-retry semantics that
@@ -361,9 +382,8 @@ PRs welcome on the boring parts first (tests, docs, packaging).
 
 ## Benchmark: multi-needle long-context retrieval
 
-Full report: [bench/artifacts/PS5LM-Extended-Benchmark-Report.md](bench/artifacts/PS5LM-Extended-Benchmark-Report.md)
-(raw data: [JSON](bench/results/multi_needle.json) · [CSV](bench/results/multi_needle.csv) ·
-[reproduce](bench/multi_needle.py))
+[Full report](bench/artifacts/PS5LM-Extended-Benchmark-Report.md) ·
+[Reproduce the benchmark](bench/multi_needle.py)
 
 ![accuracy](bench/artifacts/ps5lm_extended_accuracy.png)
 ![latency](bench/artifacts/ps5lm_extended_latency.png)

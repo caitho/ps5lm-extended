@@ -2,9 +2,9 @@
 
 **Vibe-coded on Linux. Powered by a PlayStation. Driven by curiosity.**
 
-PS5LM Extended is an experimental local-first AI ecosystem. The published
-v0.2.0 core remains the supported starting point. The milestones below are
-priorities, not release dates or promises of completed features. Prototype
+PS5LM Extended is an experimental local-first AI ecosystem. The file bridge,
+router, chat and local agent remain the starting point in v0.3.0. The milestones
+below describe development priorities. Prototype
 results are identified separately from functionality available in this repo.
 
 ## Development milestone — Agency & Experience

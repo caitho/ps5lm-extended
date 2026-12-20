@@ -41,6 +41,17 @@ bin/hermes-relay --state state/local --mode observe --hermes-provider local --re
 no automatic paid-provider fallback. Provider defaults remain the historical
 Hermes profile and Codex reviewer; select both local roles explicitly.
 
+The `ps5lm_worker.py` experiment script uses the same confined local report
+adapter on Linux with Landlock network support (ABI 4 or newer). With
+`HERMES_RELAY_PS5LM_HOST` set as above, run a synthetic delegation check or
+pass one UTF-8 task on standard input. The worker returns a JSON result with
+token usage when available. It calls the standalone PS5LM server directly.
+
+```sh
+python3 ps5lm_worker.py --smoke
+printf '%s\n' 'Write a Python function that deduplicates a list.' | python3 ps5lm_worker.py --coding
+```
+
 Offline regression checks for this portable component:
 
 ```sh

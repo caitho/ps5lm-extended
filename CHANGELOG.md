@@ -1,11 +1,12 @@
 # Changelog
 
-## v0.3.0 — Unreleased — "Agency & Experience"
+## v0.3.0 — "Agency & Experience"
 
 ### Hermes Relay
 - Added a sanitized, standard-library Relay component preview.
 - Added structured communication and independent review workflows.
-- Included local inference and optional explicit Codex review adapters.
+- Included local inference and Codex review adapters, plus a portable script
+  for bounded standalone PS5LM delegation over the local adapter.
 - Preserved separation between model recommendations and host authorization.
 - Included offline regression tests and integration documentation.
 
@@ -26,11 +27,18 @@
 - Repeated the experiment successfully after updating Hermes.
 
 ### Persistent experience
-- Demonstrated creation and read-back of a reusable agent skill
-  derived from observed tool-use mistakes.
+- Preserved the [agent-generated skill](skills/local-agent-efficiency/SKILL.md)
+  and [provenance](skills/local-agent-efficiency/PROVENANCE.md). The skill was
+  derived from observed tool-use mistakes and read back after creation.
 - Completed a subsequent programming task without reported tool errors.
 - Automatic lesson retrieval and causal performance improvement
   remain unverified.
+
+### Regression testing
+- Added `tools/test-isolated.sh` for all seven suites in network-disabled,
+  rootless Docker with no host mounts.
+- Made the missing-GUI regression deterministic and verified zero external
+  process launches. The isolated runner requires the Node.js UI harness.
 
 ### Known limitations
 - Experimental results originate from the development environment.
