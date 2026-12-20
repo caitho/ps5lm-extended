@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+[ "$#" = 6 ] && [ "$1 $2 $3 $4 $5" = 'chat -Q --ignore-rules --toolsets= -q' ] || exit 2
+echo 'REPORT-MOCK sk-fakesecret123'

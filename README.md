@@ -14,11 +14,72 @@ software development, multi-agent review and private voice interaction.
 
 | Area | Status | Scope |
 |---|---|---|
-| PS5LM Extended Core | **Published v0.2.0** | Local bridge, router, `ps5chat`, web UI and experimental agent |
-| Hermes Relay | **Private prototype** | Live agent communication and one narrowly authorized host diagnostic demonstrated; implementation not released here |
-| PS5 Coder / Codex Teacher | **Controlled experiment** | Local model generated a small Python utility and corrected reviewer findings; broader workflow unverified |
-| Hierarchical Context Orchestration | **Planned** | PC GPU coordinator, PS5 model and bounded project retrieval |
-| PS5LM Voice | **Planned integration** | Individual local components exist; complete conversation loop unfinished |
+| PS5LM Extended Core | **Published v0.2.0** | Local bridge, router, extended chat, web UI and experimental agent |
+| Hermes Relay | **Component preview** | Sanitized communication and review workflow |
+| Native Hermes integration | **Locally demonstrated** | PS5-hosted inference, tool calling and isolated code execution |
+| PC/PS5 coordination | **Experimental** | RTX 2070 coordinator and bounded PS5LM coding worker |
+| PS5 Coder / Codex Teacher | **Controlled experiment** | Local code generation and supervised correction |
+| Persistent skill acquisition | **Experimental** | Agent-created reusable knowledge; measurable improvement unverified |
+| Hierarchical Context Orchestration | **In development** | Task decomposition and bounded project retrieval |
+| PS5LM Voice | **Planned integration** | Complete conversation loop unfinished |
+
+## Hermes Relay component preview
+
+The [Hermes Relay preview](integrations/hermes-relay/README.md)
+is a modular, standard-library component for local-first multi-agent work.
+
+Its local adapter communicates with a standalone PS5LM server through
+its OpenAI-compatible API. The operator supplies the private endpoint,
+and the adapter discovers the loaded model.
+
+Codex can optionally act as a read-only specialist reviewer.
+This online functionality requires explicit selection and authentication.
+
+The relay treats model output as untrusted and never allows either
+agent to authorize host operations.
+
+**Included in this repository:** a sanitized communication component
+whose shared host execution path fails closed. Machine-specific brokers
+and private approval records are excluded.
+
+**Verified in the original development environment:** local and online
+agent communication, an independently authorized disk diagnostic,
+and offline relay/broker regression tests.
+
+See the [integration plan](docs/HERMES-RELAY-INTEGRATION.md)
+for implementation details, provenance and limitations.
+
+## Experimental milestones — December 2026
+
+Recent development experiments on consumer hardware demonstrated:
+
+- Native Hermes tool use with PS5LM-hosted Qwen4 inference.
+- A 32,768-token configured PS5LM context window.
+- A separate RTX 2070 coordinator experiment with 65,536-token allocation.
+- Local Python code generation and network-isolated Docker testing.
+- CSV deduplication passing six predetermined tests on the first attempt.
+- Interactive task planning, file operations and error recovery.
+- Creation and read-back of a reusable agent skill derived from observed mistakes.
+
+These are development-environment observations. Reproduction on other
+hardware and installations remains subject to verification.
+
+## Experimental learning architecture
+
+The proposed architecture combines three complementary roles:
+
+| Role | Hardware | Responsibility |
+|---|---|---|
+| Student | PlayStation 5 | Local inference and implementation |
+| Tutor | Consumer PC GPU | Independent evaluation and corrective feedback |
+| Teacher | Optional online model | Selective assistance for difficult tasks |
+
+Future work aims to combine deterministic verification, persistent
+experience retrieval, bounded repair attempts and regression-tested
+skill improvement.
+
+The project does not currently claim autonomous model training,
+reliable unsupervised self-improvement or unrestricted host execution.
 
 ## Project areas
 
@@ -33,7 +94,7 @@ sensitive actions. The [technical guide](#why-this-exists),
 [protocol](PROTOCOL.md), and [benchmarks](#benchmark-multi-needle-long-context-retrieval)
 describe the published behavior and its limits.
 
-### Hermes Relay — private prototype
+### Hermes Relay — component preview
 
 Hermes Relay explores agent-to-agent communication, persistent project state,
 structured review and correction, selectable local and online inference, and
@@ -44,7 +105,7 @@ independent execution broker and security review are prerequisites for any
 broader host-operation capability; model messages cannot authorize themselves.
 Stronger online reviewers are optional and explicitly selected.
 
-### Hierarchical Context Orchestration — planned
+### Hierarchical Context Orchestration — in development
 
 A small, fast coordination model on an RTX 2070-class GPU would break large
 tasks into bounded steps, retrieve relevant project files, build prompts for
@@ -242,10 +303,11 @@ PS5; `--fake` validates the whole harness offline in seconds):
 
 ## Offline operation and privacy
 
-- No component of this repo makes cloud calls. The OpenRouter *backend slot* in
-  the router is documentation of a design decision: it exists, it is
-  `CONFIGURED, NOT WIRED`, and fallback chains assert `kind == "local"` at
-  every hop.
+- The original bridge, router, and ps5chat paths make no cloud calls. The
+  OpenRouter *backend slot* in the router is `CONFIGURED, NOT WIRED`, and its
+  fallback chains assert `kind == "local"` at every hop. The separate Hermes
+  Relay preview can invoke Codex only when that reviewer is explicitly
+  selected; its local reviewer has no paid-provider fallback.
 - Conversation history, model calls, and raw responses live in one SQLite file
   under your home (`~/.local/share/ps5chat/`). Nothing leaves the LAN.
 - The bridge is deliberately suited to hostile-content workloads (untrusted
