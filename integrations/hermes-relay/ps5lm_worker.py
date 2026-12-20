@@ -29,11 +29,9 @@ def main():
             print(json.dumps({"status": "fail", "error": "task must contain 1–4096 UTF-8 bytes"}))
             return 2
 
-    os.environ.update(
-        HERMES_RELAY_LOCAL_MAX_OUTPUT_TOKENS="768" if args.coding else "96",
-        HERMES_RELAY_LOCAL_REQUEST_TIMEOUT_SECONDS="45" if args.coding else "25",
-        HERMES_RELAY_LOCAL_AGENT_DEADLINE_SECONDS="55" if args.coding else "35",
-    )
+    os.environ["HERMES_RELAY_LOCAL_MAX_OUTPUT_TOKENS"] = "768" if args.coding else "96"
+    os.environ.setdefault("HERMES_RELAY_LOCAL_REQUEST_TIMEOUT_SECONDS", "45" if args.coding else "25")
+    os.environ.setdefault("HERMES_RELAY_LOCAL_AGENT_DEADLINE_SECONDS", "55" if args.coding else "35")
     from relay.local_hermes import report_isolated
 
     started = time.monotonic()

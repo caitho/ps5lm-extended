@@ -138,7 +138,10 @@ def _request(path, body=None, timeout=None, deadline=None):
                 if payload is not None:
                     headers["Content-Type"] = "application/json"
                 try:
-                    conn.sock.settimeout(_remaining(request_deadline, deadline, "response"))
+                    # HTTPConnection detaches the socket for Connection: close.
+                    # The response still reads from that socket through its file.
+                    response_socket = conn.sock
+                    response_socket.settimeout(_remaining(request_deadline, deadline, "response"))
                     conn.request("GET" if body is None else "POST", "/v1" + path, payload, headers)
                     response = conn.getresponse()
                 except socket.timeout as exc:
@@ -151,7 +154,7 @@ def _request(path, body=None, timeout=None, deadline=None):
                 chunks = bytearray()
                 try:
                     while len(chunks) <= 262144:
-                        conn.sock.settimeout(_remaining(request_deadline, deadline, "read"))
+                        response_socket.settimeout(_remaining(request_deadline, deadline, "read"))
                         chunk = response.read1(min(16384, 262145 - len(chunks)))
                         if not chunk:
                             break
@@ -172,7 +175,6 @@ def _request(path, body=None, timeout=None, deadline=None):
                 return parsed
             finally:
                 conn.close()
-                fcntl.flock(lock, fcntl.LOCK_UN)
     except LocalInferenceTimeout:
         raise
 

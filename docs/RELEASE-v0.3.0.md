@@ -12,6 +12,7 @@ web UI and local agent.
   using standalone PS5LM or a Hermes profile, with a choice of local or Codex
   review. The preview's host execution path fails closed. A bounded PS5LM
   worker script demonstrates the local report adapter.
+  It honors the adapter's bounded timeout overrides.
   [Setup and usage](https://github.com/caitho/ps5lm-extended/tree/v0.3.0/integrations/hermes-relay)
 - **A PS5-generated skill.** A PS5-hosted model reviewed its tool-use mistakes,
   wrote a reusable skill, and read it back. The repository preserves the skill

@@ -9,6 +9,8 @@
   for bounded standalone PS5LM delegation over the local adapter.
 - Preserved separation between model recommendations and host authorization.
 - Included offline regression tests and integration documentation.
+- Fixed response reads when a standalone server closes the HTTP connection
+  after replying. The worker also honors existing bounded timeout overrides.
 
 ### Native Hermes experiments
 - Demonstrated PS5-hosted Qwen4 inference with Hermes Agent.

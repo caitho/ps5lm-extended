@@ -19,6 +19,56 @@ isolated automated tests.
 These results establish a development baseline. General reliability,
 cross-session learning and portable deployment require further testing.
 
+## v0.3.1 — Reliability & Portability (planned)
+
+- Discover the served model and context dynamically. The current Relay discovers
+  the model ID and uses a fixed 16,384-token planning budget.
+- Make experimental scripts portable and document runtime and dependency
+  discovery. Review the Relay's fixed CLI install locations while preserving
+  its restricted process environment.
+- Improve generated-code extraction and preserve independent container isolation
+  for every candidate test. Check candidate stdout separately from Docker stderr.
+- Handle missing allowlist files, bounded HTTP reads, cleanup failures and
+  unavailable cgroup memory telemetry. Make experiment timeouts configurable.
+  Verify supported reasoning settings before adding retries for rejected settings.
+- Benchmark cache performance against a baseline and measure context management
+  and token efficiency before changing caching behavior.
+
+The affected coordinator, coding harness and probe utilities remain private
+experiments. The reported `medium` reasoning retry was not reproduced from the
+current release source.
+
+## v0.4.0 — Reflection & Evolution (planned)
+
+- Use PS5LM as the Student implementation agent and an RTX 2070 model as the
+  independent Tutor. Use deterministic checks to verify their work.
+- Allow an optional Codex Teacher to give strategic hints within strict cloud
+  budgets. Run controlled offline benchmarks with the Teacher disabled.
+- Store verified lessons in SQLite and retrieve relevant lessons across
+  sessions. Evaluate evolutionary skill and prompt changes with automated
+  correction, regression tests and held-out tasks.
+- Investigate the Hermes Agent Self-Evolution toolkit and supervised autonomous
+  repository maintenance. Use controlled comparisons to measure cross-session
+  improvement. The current experiments do not establish such improvement.
+
+### Proposed workflow
+
+1. The Student attempts the task independently.
+2. Deterministic verification evaluates the result.
+3. The Tutor retrieves previously verified lessons.
+4. The Tutor provides targeted corrective feedback.
+5. The Student retries.
+6. If local resources are insufficient, the optional online Teacher provides
+   diagnostic hints within the authorized budget.
+7. The workflow stores verified lessons for future retrieval.
+
+Proposed verdicts are `PASS`, `NUDGE`, `ESCALATE`, `CLARIFY` and `HALT`.
+
+Measure first-attempt success, local recovery, Teacher intervention,
+false passes, lesson reuse effectiveness, token consumption and execution time.
+Start with a repeatable Student-only offline baseline and acceptance tests, then
+compare an independently verified Tutor with lesson retrieval enabled.
+
 ## Adaptive local intelligence — proposed architecture
 
 The long-term objective is an agent that improves its working

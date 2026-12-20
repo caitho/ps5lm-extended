@@ -1,4 +1,5 @@
 import json
+import io
 import os
 import socket
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from relay import local_hermes
+from ps5lm_worker import main as worker_main
 from relay.local_reviewer import (LocalReviewer, discover, _request, endpoint_host, output_budget,
                                   prompt_char_budget, MAX_CONTEXT, CONTEXT_SAFETY_TOKENS,
                                   ConnectionTimeout, ResponseTimeout, AgentDeadlineExceeded,
@@ -58,6 +60,21 @@ class LocalProviderTests(unittest.TestCase):
         with patch.dict(os.environ, HERMES_RELAY_LOCAL_REQUEST_TIMEOUT_SECONDS="0"):
             with self.assertRaises(ValueError):
                 request_timeout_seconds()
+
+    def test_worker_preserves_bounded_timeout_overrides(self):
+        def report(_task):
+            self.assertEqual(request_timeout_seconds(), 70)
+            self.assertEqual(agent_deadline_seconds(), 90)
+            self.assertEqual(output_budget(), 96)
+            return local_hermes.LocalReport('{"answer":42}', {})
+
+        with patch.dict(os.environ, HERMES_RELAY_LOCAL_REQUEST_TIMEOUT_SECONDS="70",
+                        HERMES_RELAY_LOCAL_AGENT_DEADLINE_SECONDS="90"), patch.object(
+            sys, "argv", ["ps5lm_worker.py", "--smoke"]
+        ), patch.object(sys, "stdout", new_callable=io.StringIO), patch.object(
+            local_hermes, "report_isolated", side_effect=report
+        ):
+            self.assertEqual(worker_main(), 0)
 
     def test_timeout_phases_are_distinguished(self):
         class FakeConnection:
@@ -110,6 +127,8 @@ class LocalProviderTests(unittest.TestCase):
             def request(self, *args, **kwargs):
                 pass
             def getresponse(self):
+                # http.client detaches the socket for a close-delimited response.
+                self.sock = None
                 return self.response
             def close(self):
                 pass

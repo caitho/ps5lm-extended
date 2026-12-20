@@ -46,6 +46,9 @@ adapter on Linux with Landlock network support (ABI 4 or newer). With
 `HERMES_RELAY_PS5LM_HOST` set as above, run a synthetic delegation check or
 pass one UTF-8 task on standard input. The worker returns a JSON result with
 token usage when available. It calls the standalone PS5LM server directly.
+Set `HERMES_RELAY_LOCAL_REQUEST_TIMEOUT_SECONDS` or
+`HERMES_RELAY_LOCAL_AGENT_DEADLINE_SECONDS` to override the worker's defaults
+within the adapter's existing bounds.
 
 ```sh
 python3 ps5lm_worker.py --smoke
@@ -62,7 +65,8 @@ python3 tests/test_context.py
 
 The local adapter's default output budget is 2048 tokens; its per-request
 timeout is 300 seconds and its per-agent deadline is 660 seconds. Its context
-budget assumes a 16,384-token model. Live inference, native Hermes tools,
+budget assumes a server context of at least 16,384 tokens. Model ID discovery
+does not discover the context size. Live inference, native Hermes tools,
 complete offline operation, and supervised host execution remain unverified
 for this public snapshot. Do not infer process isolation from a same-user Git
 or file hash check. See [the integration plan](../../docs/HERMES-RELAY-INTEGRATION.md).
