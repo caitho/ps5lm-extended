@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.3.0 — Unreleased — "Agency & Experience"
+
+### Hermes Relay
+- Added a sanitized, standard-library Relay component preview.
+- Added structured communication and independent review workflows.
+- Included local inference and optional explicit Codex review adapters.
+- Preserved separation between model recommendations and host authorization.
+- Included offline regression tests and integration documentation.
+
+### Native Hermes experiments
+- Demonstrated PS5-hosted Qwen4 inference with Hermes Agent.
+- Verified interactive terminal, file and Python tool execution.
+- Demonstrated task planning, skill discovery and session search.
+- Observed recovery from invalid tool arguments.
+- Confirmed a 32,768-token PS5LM configuration.
+
+### Distributed local inference experiments
+- Demonstrated RTX 2070 coordination using Qwen3-8B.
+- Allocated a 65,536-token context using YaRN scaling,
+  Flash Attention and quantized KV cache.
+- Demonstrated bounded delegation to standalone PS5LM.
+- Completed a CSV deduplication coding task with all six
+  predetermined tests passing on the first attempt.
+- Repeated the experiment successfully after updating Hermes.
+
+### Persistent experience
+- Demonstrated creation and read-back of a reusable agent skill
+  derived from observed tool-use mistakes.
+- Completed a subsequent programming task without reported tool errors.
+- Automatic lesson retrieval and causal performance improvement
+  remain unverified.
+
+### Known limitations
+- Experimental results originate from the development environment.
+- Full-window reasoning quality has not been established.
+- The machine-specific host broker remains excluded.
+- Autonomous self-improvement remains an experimental objective.
+- Model weights and private runtime configurations are not distributed.
+- Further independent verification and portability testing are required.
+
+
 ## v0.2.0 — 2026-12-12 — "QoL + Agency"
 
 ### web UI
